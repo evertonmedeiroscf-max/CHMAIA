@@ -10,7 +10,14 @@ const cursiva = Allura({ subsets: ['latin'], weight: '400', variable: '--fonte-c
 const texto = Montserrat({ subsets: ['latin'], weight: ['400', '500'], variable: '--fonte-texto' })
 const condensada = Barlow_Condensed({ subsets: ['latin'], weight: ['300', '400', '500', '600'], variable: '--fonte-condensada' })
 
-const CONTATO = ['@CHEFHILANAMAIA', '(84) 99637-3428', 'EMAIL: CHEFHILANAMAIA@GMAIL.COM', 'RUA JUAREZ TÁVORA, 3457 - CANDELÁRIA']
+const CONTATO = [
+  '@CHEFHILANAMAIA',
+  '(84) 99637-3428',
+  'EMAIL: CHEFHILANAMAIA@GMAIL.COM',
+  // Endereço em duas linhas para caber ao lado do logo.
+  'RUA JOÃO DAS ESTIVAS 1790 - BARRO VERMELHO,',
+  'NATAL - RN, 59030-640',
+]
 const SLOGAN = 'Elegância, sabor e sofisticação em cada detalhe'
 
 const PAGAMENTO = [
