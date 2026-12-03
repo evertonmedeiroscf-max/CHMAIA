@@ -45,11 +45,16 @@ function separarGrupo(nome: string) {
   return partes ? { titulo: partes[1], resto: partes[2], chave: partes[1].toLocaleUpperCase('pt-BR') } : null
 }
 
+export interface LinhaProposta {
+  texto: string
+  subitens: string[]
+}
+
 // Linhas de uma seção da proposta. Quando dois ou mais itens começam igual,
-// o começo vira uma linha de título e cada um entra embaixo como "- resto";
+// o começo vira uma linha de título e o resto de cada um entra como subitem;
 // um item sozinho fica com o nome inteiro. Nomes que ficam idênticos depois
 // de tirar as medidas (dois tamanhos do mesmo patê) aparecem uma vez só.
-export function linhasDaProposta(nomes: string[]): string[] {
+export function linhasDaProposta(nomes: string[]): LinhaProposta[] {
   const unicos = new Map<string, string>()
   for (const nome of nomes) {
     const limpo = nomeNaProposta(nome)
@@ -58,15 +63,15 @@ export function linhasDaProposta(nomes: string[]): string[] {
   }
 
   const itens = [...unicos.values()].map((nome) => ({ nome, grupo: separarGrupo(nome) }))
-  const linhas: string[] = []
+  const linhas: LinhaProposta[] = []
   const agrupados = new Set<string>()
   for (const { nome, grupo } of itens) {
     const irmaos = grupo ? itens.filter((outro) => outro.grupo?.chave === grupo.chave) : []
     if (!grupo || irmaos.length < 2) {
-      linhas.push(nome)
+      linhas.push({ texto: nome, subitens: [] })
     } else if (!agrupados.has(grupo.chave)) {
       agrupados.add(grupo.chave)
-      linhas.push(grupo.titulo, ...irmaos.map((irmao) => `- ${irmao.grupo!.resto}`))
+      linhas.push({ texto: grupo.titulo, subitens: irmaos.map((irmao) => irmao.grupo!.resto) })
     }
   }
   return linhas

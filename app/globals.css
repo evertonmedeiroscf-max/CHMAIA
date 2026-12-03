@@ -2888,6 +2888,13 @@ input.filtro-ativo {
   line-height: 1.55;
 }
 
+/* Itens de um grupo ("SALGADOS"): recuados, com traço no lugar da bolinha. */
+.pp-subitens {
+  list-style: '- ';
+  margin: 0;
+  padding-left: 7mm;
+}
+
 .pp-itens small {
   display: block;
   margin-top: -1px;

@@ -85,7 +85,16 @@ function ListaItens({ secao }: { secao: SecaoOrcamento }) {
     <ul className="pp-itens">
       {/* Só o nome do item, sem medidas — a observação é nota interna e não vai para o cliente. */}
       {linhasDaProposta(secao.itens.map((item) => item.nome)).map((linha, i) => (
-        <li key={i}>{linha}</li>
+        <li key={i}>
+          {linha.texto}
+          {linha.subitens.length > 0 && (
+            <ul className="pp-subitens">
+              {linha.subitens.map((subitem, j) => (
+                <li key={j}>{subitem}</li>
+              ))}
+            </ul>
+          )}
+        </li>
       ))}
     </ul>
   )
