@@ -402,7 +402,9 @@ export default function OrcamentosClient({ orcamentos, produtos }: { orcamentos:
       />
 
       {modalAberto && (
-        <Modal title={editando ? `Orçamento nº ${editando.numero}` : 'Novo orçamento'} onClose={fecharModal} wide>
+        // Clicar fora da janela NÃO fecha: um clique sem querer perderia o que foi digitado/montado na planilha.
+        // Só sai pelos botões Fechar/Cancelar (ou Salvar/Excluir) do formulário.
+        <Modal title={editando ? `Orçamento nº ${editando.numero}` : 'Novo orçamento'} onClose={fecharModal} wide closeOnBackdropClick={false}>
           <OrcamentoForm
             key={editando?.id ?? 'novo'}
             orcamento={editando}
