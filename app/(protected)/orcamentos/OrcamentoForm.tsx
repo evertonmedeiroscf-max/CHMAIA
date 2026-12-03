@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState, useTransition } from 'react'
 import { useFormState, useFormStatus } from 'react-dom'
-import { ENTIDADE_LABEL, ENTIDADE_TIPOS, STATUS_ORCAMENTO, type EntidadeTipo, type Orcamento, type Produto, type SecaoOrcamento, type StatusOrcamento } from '@/lib/types/domain'
+import { ENTIDADE_LABEL, ENTIDADE_TIPOS, STATUS_ORCAMENTO, STATUS_ORCAMENTO_LABEL, type EntidadeTipo, type Orcamento, type Produto, type SecaoOrcamento, type StatusOrcamento } from '@/lib/types/domain'
 import { format } from 'date-fns'
 import {
   calcularResumo,
@@ -14,12 +14,6 @@ import {
 import { formatDateBR } from '@/lib/utils/format'
 import OrcamentoItensEditor from './OrcamentoItensEditor'
 import { createOrcamento, deleteOrcamento, restaurarOrcamento, updateOrcamento, type ActionState } from './actions'
-
-const STATUS_LABEL: Record<StatusOrcamento, string> = {
-  pendente: 'Pendente',
-  aprovado: 'Aprovado',
-  recusado: 'Recusado',
-}
 
 function SaveButton({ formId, pending }: { formId: string; pending: boolean }) {
   return (
@@ -49,12 +43,17 @@ function RestoreButton() {
 
 export default function OrcamentoForm({
   orcamento,
+  base,
   produtos,
   onClose,
   onSalvo,
   recemSalvo = false,
 }: {
   orcamento?: Orcamento
+  // Num orçamento novo: orçamento antigo de onde copiar itens, quantidades,
+  // preços, PF/PJ, % de extras e nº de pessoas. Cliente, evento e status
+  // começam em branco.
+  base?: Orcamento
   produtos: Produto[]
   onClose: () => void
   // Chamado após salvar (em vez de fechar): a lista reabre o orçamento já
@@ -76,20 +75,22 @@ export default function OrcamentoForm({
   const formId = orcamento ? `orcamento-form-${orcamento.id}` : 'orcamento-form-novo'
   const convertido = !!orcamento?.pedido_id
 
-  const [secoes, setSecoes] = useState<SecaoOrcamento[]>(orcamento?.itens ?? [])
-  const [entidade, setEntidade] = useState<EntidadeTipo>(orcamento?.entidade ?? 'PF')
+  // O que preenche a planilha ao abrir: o próprio orçamento ou, num novo, a base escolhida.
+  const origem = orcamento ?? base
+  const [secoes, setSecoes] = useState<SecaoOrcamento[]>(() => (origem ? structuredClone(origem.itens) : []))
+  const [entidade, setEntidade] = useState<EntidadeTipo>(origem?.entidade ?? 'PF')
   const [percentualExtras, setPercentualExtras] = useState(
-    orcamento?.percentual_extras ?? PERCENTUAL_EXTRAS_PADRAO[orcamento?.entidade ?? 'PF']
+    origem?.percentual_extras ?? PERCENTUAL_EXTRAS_PADRAO[origem?.entidade ?? 'PF']
   )
   // Enquanto o % não for mexido à mão, trocar PF/PJ troca o % para o padrão
-  // do novo tipo. Orçamento já salvo mantém o % gravado.
-  const [extrasAlterado, setExtrasAlterado] = useState(!!orcamento)
-  const [numeroPessoas, setNumeroPessoas] = useState<number | null>(orcamento?.numero_pessoas ?? null)
+  // do novo tipo. Orçamento já salvo (ou copiado) mantém o % gravado.
+  const [extrasAlterado, setExtrasAlterado] = useState(!!origem)
+  const [numeroPessoas, setNumeroPessoas] = useState<number | null>(origem?.numero_pessoas ?? null)
   // Status escolhido na tela: marcar "Aprovado" já mostra o botão do pedido da
   // cozinha, que só libera depois de salvo (é o orçamento gravado que sai).
   const [status, setStatus] = useState<StatusOrcamento>(orcamento?.status ?? 'pendente')
-  const [valorManual, setValorManual] = useState(orcamento?.valor_total ?? 0)
-  const [mostrarItens, setMostrarItens] = useState((orcamento?.itens.length ?? 0) > 0)
+  const [valorManual, setValorManual] = useState(origem?.valor_total ?? 0)
+  const [mostrarItens, setMostrarItens] = useState((origem?.itens.length ?? 0) > 0)
   // Data local (não UTC): à noite, toISOString() já cairia no dia seguinte.
   const [dataOrcamento, setDataOrcamento] = useState(orcamento?.data_orcamento ?? format(new Date(), 'yyyy-MM-dd'))
   const validade = calcularValidade(dataOrcamento)
@@ -131,6 +132,13 @@ export default function OrcamentoForm({
             </>
           )}
         </div>
+      )}
+
+      {base && !orcamento && (
+        <p className="modal-item-label" style={{ marginBottom: 14 }}>
+          Itens, quantidades e preços copiados do orçamento nº {base.numero} ({base.cliente}). Preencha o cliente e o
+          evento; nada é gravado até você salvar.
+        </p>
       )}
 
       {/* Envio manual de propósito: com action={...} o React limpa o formulário depois de salvar, e o
@@ -232,7 +240,7 @@ export default function OrcamentoForm({
             <select name="status" value={status} onChange={(e) => setStatus(e.target.value as StatusOrcamento)}>
               {STATUS_ORCAMENTO.map((s) => (
                 <option key={s} value={s}>
-                  {STATUS_LABEL[s]}
+                  {STATUS_ORCAMENTO_LABEL[s]}
                 </option>
               ))}
             </select>
@@ -249,8 +257,8 @@ export default function OrcamentoForm({
         )}
         {convertido && (
           <p className="modal-item-label">
-            Este orçamento está na aba Pedidos. Alterações salvas aqui atualizam o pedido; se mudar para Recusado (ou
-            Pendente), o pedido é retirado — desde que ainda não tenha pagamento nem nota fiscal.
+            Este orçamento está na aba Pedidos. Alterações salvas aqui atualizam o pedido; se deixar de estar
+            Aprovado, o pedido é retirado — desde que ainda não tenha pagamento nem nota fiscal.
           </p>
         )}
       </form>

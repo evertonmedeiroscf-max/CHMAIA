@@ -23,8 +23,14 @@ export type FormaPagamento = (typeof FORMAS_PAGAMENTO)[number]
 export const STATUS_PEDIDO = ['pendente', '50% pago', 'pago'] as const
 export type StatusPedido = (typeof STATUS_PEDIDO)[number]
 
-export const STATUS_ORCAMENTO = ['pendente', 'aprovado', 'recusado'] as const
+export const STATUS_ORCAMENTO = ['pendente', 'enviado', 'aprovado', 'recusado'] as const
 export type StatusOrcamento = (typeof STATUS_ORCAMENTO)[number]
+export const STATUS_ORCAMENTO_LABEL: Record<StatusOrcamento, string> = {
+  pendente: 'Pendente',
+  enviado: 'Enviado para cliente',
+  aprovado: 'Aprovado',
+  recusado: 'Recusado',
+}
 
 export const CATEGORIAS_DESPESA = [
   'Aluguel/Equipamento',

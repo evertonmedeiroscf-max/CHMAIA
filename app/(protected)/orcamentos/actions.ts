@@ -4,7 +4,8 @@ import { revalidatePath } from 'next/cache'
 import { createClient } from '@/lib/supabase/server'
 import { orcamentoSchema } from '@/lib/validations/orcamentos'
 import { calcularResumo, calcularValidade } from '@/lib/utils/orcamento'
-import type { SecaoOrcamento } from '@/lib/types/domain'
+import { STATUS_ORCAMENTO, type SecaoOrcamento, type StatusOrcamento } from '@/lib/types/domain'
+import type { Database } from '@/lib/types/database.types'
 import { atualizarLembretesFinanceiros } from '@/lib/google/lembreteFinanceiro'
 import { criarPedidoDoOrcamento, retirarPedido, sincronizarPedido, verificarRetiradaPedido } from './pedidoVinculado'
 
@@ -117,6 +118,46 @@ export async function updateOrcamento(
     .single()
   if (fetchError || !atual) return { error: fetchError?.message ?? 'Orçamento não encontrado' }
 
+  const r = await gravarMantendoPedido(supabase, id, atual, dados, dados)
+  if (r?.error) return r
+
+  revalidarTudo()
+  return { success: true, id }
+}
+
+// Troca só o status, direto na linha da lista — com as mesmas consequências
+// de salvar o orçamento: aprovar gera o pedido; deixar de estar aprovado
+// retira o pedido (se ainda não tiver pagamento nem nota fiscal).
+export async function alterarStatusOrcamento(id: string, status: StatusOrcamento): Promise<ActionState> {
+  if (!STATUS_ORCAMENTO.includes(status)) return { error: 'Status inválido' }
+  const supabase = await createClient()
+
+  const { data: atual, error: fetchError } = await supabase
+    .from('orcamentos')
+    .select('pedido_id, excluido_em, cliente, entidade, data_evento, hora_evento, valor_total')
+    .eq('id', id)
+    .single()
+  if (fetchError || !atual) return { error: fetchError?.message ?? 'Orçamento não encontrado' }
+  if (atual.excluido_em) return { error: 'Orçamento excluído — restaure antes de mudar o status' }
+
+  const dadosPedido = { ...atual, valor_total: Number(atual.valor_total), status }
+  const r = await gravarMantendoPedido(supabase, id, atual, { status }, dadosPedido)
+  if (r?.error) return r
+
+  revalidarTudo()
+  return { success: true, id }
+}
+
+// Grava mudanças num orçamento mantendo a aba Pedidos de acordo com o status:
+// cria ou atualiza o pedido do aprovado e retira o de quem deixou de ser.
+// Se a gravação falhar, desfaz o que tiver feito no pedido.
+async function gravarMantendoPedido(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  id: string,
+  atual: { pedido_id: string | null; excluido_em: string | null },
+  mudancas: Database['public']['Tables']['orcamentos']['Update'],
+  dados: Parameters<typeof criarPedidoDoOrcamento>[1] & { status: StatusOrcamento }
+): Promise<ActionState> {
   const aprovado = dados.status === 'aprovado' && !atual.excluido_em
   let pedidoId: string | null = atual.pedido_id
   let pedidoCriado: string | null = null
@@ -136,7 +177,7 @@ export async function updateOrcamento(
 
   const { error } = await supabase
     .from('orcamentos')
-    .update({ ...dados, pedido_id: pedidoId })
+    .update({ ...mudancas, pedido_id: pedidoId })
     .eq('id', id)
 
   if (error) {
@@ -152,8 +193,7 @@ export async function updateOrcamento(
     }
   }
 
-  revalidarTudo()
-  return { success: true, id }
+  return undefined
 }
 
 // Exclusão lógica: o orçamento continua na aba (realçado em vermelho) em

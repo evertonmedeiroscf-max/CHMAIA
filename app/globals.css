@@ -2666,6 +2666,34 @@ input.filtro-ativo {
   color: #fff;
 }
 
+.badge-enviado {
+  background: oklch(0.94 0.03 250);
+  color: oklch(0.42 0.11 250);
+}
+
+/* Status do orçamento trocado direto na linha: um select com a cara do selo. */
+select.status-select {
+  width: 100%;
+  max-width: 190px;
+  padding: 4px 4px;
+  border: 1px solid currentColor;
+  border-radius: 3px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  cursor: pointer;
+}
+
+select.status-select:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.status-select option {
+  background: var(--surface);
+  color: var(--text);
+}
+
 .seletor-catalogo-categoria {
   width: 100%;
   margin-bottom: 8px;

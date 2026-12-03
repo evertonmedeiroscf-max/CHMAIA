@@ -7,26 +7,32 @@ import AvisoFiltros from '@/components/AvisoFiltros'
 import Modal from '@/components/Modal'
 import Pagination from '@/components/Pagination'
 import OrcamentoForm from './OrcamentoForm'
-import { ENTIDADE_LABEL, ENTIDADE_TIPOS, STATUS_ORCAMENTO, type Orcamento, type Produto } from '@/lib/types/domain'
+import {
+  ENTIDADE_LABEL,
+  ENTIDADE_TIPOS,
+  STATUS_ORCAMENTO,
+  STATUS_ORCAMENTO_LABEL,
+  type Orcamento,
+  type Produto,
+  type StatusOrcamento,
+} from '@/lib/types/domain'
 import { formatCurrency, formatDateBR } from '@/lib/utils/format'
 import { computeRowMinWidth } from '@/lib/utils/columns'
 import { useColumnPrefs } from '@/lib/hooks/useColumnPrefs'
 import { useAjustarPagina } from '@/lib/hooks/useAjustarPagina'
-import { converterEmPedido } from './actions'
-
-const STATUS_LABEL: Record<string, string> = {
-  pendente: 'PENDENTE',
-  aprovado: 'APROVADO',
-  recusado: 'RECUSADO',
-}
+import { alterarStatusOrcamento, converterEmPedido } from './actions'
 
 // Reaproveita as cores já existentes: aprovado ~ pago (verde), pendente ~
-// 50% pago (âmbar, neutro), recusado ~ pendente de pedido (vermelho).
-const STATUS_BADGE_CLASS: Record<string, string> = {
+// 50% pago (âmbar, neutro), recusado ~ pendente de pedido (vermelho);
+// enviado ao cliente em azul.
+const STATUS_BADGE_CLASS: Record<StatusOrcamento, string> = {
   pendente: 'badge-50pago',
+  enviado: 'badge-enviado',
   aprovado: 'badge-pago',
   recusado: 'badge-pendente',
 }
+
+const rotuloStatus = (s: StatusOrcamento) => STATUS_ORCAMENTO_LABEL[s].toUpperCase()
 
 const COLUMN_LABELS: Record<string, string> = {
   numero: 'Nº',
@@ -43,23 +49,24 @@ const COLUMN_LABELS: Record<string, string> = {
   status: 'STATUS',
 }
 
+// Larguras justas para o status e as ações da linha caberem sem alargar a tabela.
 const COLUMN_WIDTHS: Record<string, string> = {
   numero: '44px',
-  data_orcamento: '130px',
+  data_orcamento: '105px',
   cliente: '1fr',
-  entidade: '55px',
-  data_evento: '110px',
-  hora_evento: '100px',
+  entidade: '45px',
+  data_evento: '92px',
+  hora_evento: '72px',
   descricao: '1fr',
-  numero_pessoas: '90px',
-  valor_total: '110px',
+  numero_pessoas: '76px',
+  valor_total: '100px',
   valor_por_pessoa: '110px',
-  validade: '110px',
-  status: '100px',
+  validade: '92px',
+  status: '165px',
 }
 
 const DEFAULT_ORDER = Object.keys(COLUMN_LABELS)
-const ACAO_WIDTH = '150px'
+const ACAO_WIDTH = '190px'
 const ITENS_POR_PAGINA = 15
 
 export default function OrcamentosClient({ orcamentos, produtos }: { orcamentos: Orcamento[]; produtos: Produto[] }) {
@@ -90,8 +97,13 @@ export default function OrcamentosClient({ orcamentos, produtos }: { orcamentos:
     const salvo = orcamentos.find((o) => o.id === salvoId)
     if (salvo) setEditando(salvo)
   }, [orcamentos, salvoId])
+  // Orçamento antigo escolhido em "usar como base" para começar um novo.
+  const [base, setBase] = useState<Orcamento | undefined>(undefined)
   const [convertendoId, setConvertendoId] = useState<string | null>(null)
-  const [erroConversao, setErroConversao] = useState('')
+  // Status recém-escolhido na linha, mostrado até a lista voltar do servidor.
+  const [mudandoStatus, setMudandoStatus] = useState<{ id: string; status: StatusOrcamento } | null>(null)
+  useEffect(() => setMudandoStatus(null), [orcamentos])
+  const [erroAcao, setErroAcao] = useState('')
   const [, startTransition] = useTransition()
   const [paginaAtual, setPaginaAtual] = useState(1)
 
@@ -242,7 +254,7 @@ export default function OrcamentosClient({ orcamentos, produtos }: { orcamentos:
       key: 'status',
       label: COLUMN_LABELS.status,
       filter: {
-        options: STATUS_ORCAMENTO.map((s) => ({ value: s, label: STATUS_LABEL[s] })),
+        options: STATUS_ORCAMENTO.map((s) => ({ value: s, label: rotuloStatus(s) })),
         selected: filtroStatus,
         onChange: setFiltroStatus,
       },
@@ -254,14 +266,16 @@ export default function OrcamentosClient({ orcamentos, produtos }: { orcamentos:
   const gridTemplate = [...visibleOrder.map((k) => COLUMN_WIDTHS[k]), ACAO_WIDTH].join(' ')
   const minWidth = computeRowMinWidth([...visibleOrder.map((k) => COLUMN_WIDTHS[k]), ACAO_WIDTH])
 
-  function abrirNovo() {
+  function abrirNovo(modelo?: Orcamento) {
     setSalvoId(null)
     setEditando(undefined)
+    setBase(modelo)
     setModalAberto(true)
   }
 
   function abrirEdicao(orcamento: Orcamento) {
     setSalvoId(null)
+    setBase(undefined)
     setEditando(orcamento)
     setModalAberto(true)
   }
@@ -272,12 +286,34 @@ export default function OrcamentosClient({ orcamentos, produtos }: { orcamentos:
   }
 
   function converter(orcamento: Orcamento) {
-    setErroConversao('')
+    setErroAcao('')
     setConvertendoId(orcamento.id)
     startTransition(async () => {
       const resultado = await converterEmPedido(orcamento.id)
       setConvertendoId(null)
-      if (resultado?.error) setErroConversao(resultado.error)
+      if (resultado?.error) setErroAcao(resultado.error)
+    })
+  }
+
+  // Só pergunta antes do que mexe na aba Pedidos: aprovar cria o pedido e
+  // sair de aprovado o retira.
+  function mudarStatus(o: Orcamento, novo: StatusOrcamento) {
+    const nome = `o orçamento nº ${o.numero} (${o.cliente})`
+    if (novo === 'aprovado' && !confirm(`Aprovar ${nome}? Ele entra na aba Pedidos.`)) return
+    if (
+      novo !== 'aprovado' &&
+      o.pedido_id &&
+      !confirm(`Mudar ${nome} para "${STATUS_ORCAMENTO_LABEL[novo]}"? O pedido gerado por ele será retirado da aba Pedidos.`)
+    )
+      return
+    setErroAcao('')
+    setMudandoStatus({ id: o.id, status: novo })
+    startTransition(async () => {
+      const resultado = await alterarStatusOrcamento(o.id, novo)
+      if (resultado?.error) {
+        setMudandoStatus(null)
+        setErroAcao(`Orçamento nº ${o.numero}: ${resultado.error}`)
+      }
     })
   }
 
@@ -309,16 +345,31 @@ export default function OrcamentosClient({ orcamentos, produtos }: { orcamentos:
         )
       case 'validade':
         return <div className="col-center text-muted">{o.validade ? formatDateBR(o.validade) : '-'}</div>
-      case 'status':
+      case 'status': {
+        const status = mudandoStatus?.id === o.id ? mudandoStatus.status : o.status
         return (
           <div className="col-center">
             {o.excluido_em ? (
               <span className="badge badge-excluido">EXCLUÍDO</span>
             ) : (
-              <span className={`badge ${STATUS_BADGE_CLASS[o.status]}`}>{STATUS_LABEL[o.status]}</span>
+              <select
+                className={`status-select ${STATUS_BADGE_CLASS[status]}`}
+                value={status}
+                disabled={mudandoStatus?.id === o.id}
+                aria-label={`Status do orçamento nº ${o.numero}`}
+                title="Mudar o status deste orçamento"
+                onChange={(e) => mudarStatus(o, e.target.value as StatusOrcamento)}
+              >
+                {STATUS_ORCAMENTO.map((s) => (
+                  <option key={s} value={s}>
+                    {rotuloStatus(s)}
+                  </option>
+                ))}
+              </select>
             )}
           </div>
         )
+      }
       default:
         return <div />
     }
@@ -328,24 +379,25 @@ export default function OrcamentosClient({ orcamentos, produtos }: { orcamentos:
     <div>
       <div className="page-header">
         <h1>Orçamentos</h1>
-        <button type="button" className="btn-primary" onClick={abrirNovo}>
+        <button type="button" className="btn-primary" onClick={() => abrirNovo()}>
           + Novo orçamento
         </button>
       </div>
 
       <p className="modal-item-label" style={{ marginBottom: 16 }}>
-        Cadastre a proposta enviada ao cliente. Quando ele aceitar, mude o status para <strong>aprovado</strong> e salve:
-        o orçamento entra automaticamente na aba Pedidos. Se depois for <strong>recusado</strong>, o pedido é retirado
-        (desde que ainda não tenha pagamento nem nota fiscal).
+        Depois de gerar a proposta, mude o status na própria linha. <strong>Aprovado</strong> entra na aba Pedidos e
+        libera o pedido para a cozinha; se deixar de estar aprovado, o pedido é retirado (desde que ainda não tenha
+        pagamento nem nota fiscal). <strong>Recusados</strong> continuam salvos: filtre pela coluna Status ou pelas datas
+        e clique em <strong>usar como base</strong> para começar um novo orçamento a partir de qualquer um.
       </p>
 
       <div className="toolbar" style={{ justifyContent: 'flex-end' }}>
         <ColumnManagerPanel columns={columns} order={order} isVisible={isVisible} onToggleVisible={toggleVisible} onReorder={reorder} />
       </div>
 
-      {erroConversao && (
+      {erroAcao && (
         <p className="form-error" style={{ marginBottom: 12 }}>
-          {erroConversao}
+          {erroAcao}
         </p>
       )}
 
@@ -373,19 +425,34 @@ export default function OrcamentosClient({ orcamentos, produtos }: { orcamentos:
             title={o.excluido_em ? `Excluído em ${new Date(o.excluido_em).toLocaleDateString('pt-BR')}` : undefined}
           >
             {visibleOrder.map((key) => cloneElement(renderCell(key, o), { key }))}
-            <div className="col-center" style={{ display: 'flex', gap: 8, justifyContent: 'center' }}>
+            <div className="col-center" style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 12px', justifyContent: 'center' }}>
               <button type="button" className="action-link" onClick={() => abrirEdicao(o)}>
                 editar
               </button>
-              {o.excluido_em ? null : o.pedido_id ? (
-                <span className="text-muted" style={{ fontSize: 12 }}>
-                  na aba Pedidos
-                </span>
-              ) : o.status === 'aprovado' ? (
+              <button
+                type="button"
+                className="action-link"
+                title="Começa um novo orçamento com os itens deste"
+                onClick={() => abrirNovo(o)}
+              >
+                usar como base
+              </button>
+              {!o.excluido_em && o.status === 'aprovado' && (
+                <a
+                  href={`/cozinha/${o.id}`}
+                  target="_blank"
+                  rel="noopener"
+                  className="action-link primary"
+                  title="Abre o pedido para a cozinha em uma nova aba, para imprimir"
+                >
+                  pedido cozinha
+                </a>
+              )}
+              {!o.excluido_em && o.status === 'aprovado' && !o.pedido_id && (
                 <button type="button" className="action-link primary" disabled={convertendoId === o.id} onClick={() => converter(o)}>
                   {convertendoId === o.id ? 'convertendo...' : 'converter em pedido'}
                 </button>
-              ) : null}
+              )}
             </div>
           </div>
         ))}
@@ -404,10 +471,16 @@ export default function OrcamentosClient({ orcamentos, produtos }: { orcamentos:
       {modalAberto && (
         // Clicar fora da janela NÃO fecha: um clique sem querer perderia o que foi digitado/montado na planilha.
         // Só sai pelos botões Fechar/Cancelar (ou Salvar/Excluir) do formulário.
-        <Modal title={editando ? `Orçamento nº ${editando.numero}` : 'Novo orçamento'} onClose={fecharModal} wide closeOnBackdropClick={false}>
+        <Modal
+          title={editando ? `Orçamento nº ${editando.numero}` : base ? `Novo orçamento — base: nº ${base.numero}` : 'Novo orçamento'}
+          onClose={fecharModal}
+          wide
+          closeOnBackdropClick={false}
+        >
           <OrcamentoForm
-            key={editando?.id ?? 'novo'}
+            key={editando?.id ?? `novo-${base?.id ?? ''}`}
             orcamento={editando}
+            base={base}
             produtos={produtos}
             onClose={fecharModal}
             onSalvo={setSalvoId}
