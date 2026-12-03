@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, useTransition } from 'react'
 import { useFormState, useFormStatus } from 'react-dom'
 import { ENTIDADE_LABEL, ENTIDADE_TIPOS, STATUS_ORCAMENTO, type EntidadeTipo, type Orcamento, type Produto, type SecaoOrcamento, type StatusOrcamento } from '@/lib/types/domain'
 import { format } from 'date-fns'
@@ -21,8 +21,7 @@ const STATUS_LABEL: Record<StatusOrcamento, string> = {
   recusado: 'Recusado',
 }
 
-function SaveButton({ formId }: { formId: string }) {
-  const { pending } = useFormStatus()
+function SaveButton({ formId, pending }: { formId: string; pending: boolean }) {
   return (
     <button type="submit" form={formId} className="btn-primary" disabled={pending}>
       {pending ? 'Salvando...' : 'Salvar'}
@@ -65,6 +64,7 @@ export default function OrcamentoForm({
 }) {
   const action = useMemo(() => (orcamento ? updateOrcamento.bind(null, orcamento.id) : createOrcamento), [orcamento])
   const [state, formAction] = useFormState(action, undefined)
+  const [salvando, iniciarEnvio] = useTransition()
   const excluido = !!orcamento?.excluido_em
   const [deleteState, deleteAction] = useFormState(
     orcamento
@@ -85,6 +85,9 @@ export default function OrcamentoForm({
   // do novo tipo. Orçamento já salvo mantém o % gravado.
   const [extrasAlterado, setExtrasAlterado] = useState(!!orcamento)
   const [numeroPessoas, setNumeroPessoas] = useState<number | null>(orcamento?.numero_pessoas ?? null)
+  // Status escolhido na tela: marcar "Aprovado" já mostra o botão do pedido da
+  // cozinha, que só libera depois de salvo (é o orçamento gravado que sai).
+  const [status, setStatus] = useState<StatusOrcamento>(orcamento?.status ?? 'pendente')
   const [valorManual, setValorManual] = useState(orcamento?.valor_total ?? 0)
   const [mostrarItens, setMostrarItens] = useState((orcamento?.itens.length ?? 0) > 0)
   // Data local (não UTC): à noite, toISOString() já cairia no dia seguinte.
@@ -107,7 +110,40 @@ export default function OrcamentoForm({
 
   return (
     <>
-      <form id={formId} action={formAction} className="modal-fields">
+      {status === 'aprovado' && !excluido && (
+        <div className="orcamento-topo">
+          {orcamento?.status === 'aprovado' ? (
+            <a
+              href={`/cozinha/${orcamento.id}`}
+              target="_blank"
+              rel="noopener"
+              className="btn-proposta"
+              title="Abre o pedido para a cozinha em uma nova aba, para imprimir. Usa os dados já salvos."
+            >
+              Emitir pedido para cozinha
+            </a>
+          ) : (
+            <>
+              <span className="modal-item-label">Salve o orçamento para liberar</span>
+              <button type="button" className="btn-proposta" disabled>
+                Emitir pedido para cozinha
+              </button>
+            </>
+          )}
+        </div>
+      )}
+
+      {/* Envio manual de propósito: com action={...} o React limpa o formulário depois de salvar, e o
+          Status voltava ao valor antigo — salvar de novo desfazia a aprovação e retirava o pedido. */}
+      <form
+        id={formId}
+        onSubmit={(e) => {
+          e.preventDefault()
+          const dados = new FormData(e.currentTarget)
+          iniciarEnvio(() => formAction(dados))
+        }}
+        className="modal-fields"
+      >
         <input type="hidden" name="itens" value={JSON.stringify(secoes)} />
         <input type="hidden" name="percentual_extras" value={percentualExtras} />
         <div className="modal-row">
@@ -193,7 +229,7 @@ export default function OrcamentoForm({
           </label>
           <label>
             Status
-            <select name="status" defaultValue={orcamento?.status ?? 'pendente'}>
+            <select name="status" value={status} onChange={(e) => setStatus(e.target.value as StatusOrcamento)}>
               {STATUS_ORCAMENTO.map((s) => (
                 <option key={s} value={s}>
                   {STATUS_LABEL[s]}
@@ -274,7 +310,7 @@ export default function OrcamentoForm({
           <button type="button" className="btn-secondary" onClick={onClose}>
             {orcamento ? 'Fechar' : 'Cancelar'}
           </button>
-          <SaveButton formId={formId} />
+          <SaveButton formId={formId} pending={salvando} />
           {orcamento && !excluido && (
             <a
               href={`/proposta/${orcamento.id}`}
