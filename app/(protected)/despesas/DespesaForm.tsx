@@ -4,12 +4,12 @@ import { useEffect, useMemo } from 'react'
 import { useFormState, useFormStatus } from 'react-dom'
 import { CATEGORIAS_DESPESA, FORMAS_PAGAMENTO, type Despesa } from '@/lib/types/domain'
 import { createDespesa, deleteDespesa, updateDespesa, type ActionState } from './actions'
+import { useEnvioSemReset } from '@/lib/utils/useEnvioSemReset'
 
-function SaveButton({ formId }: { formId: string }) {
-  const { pending } = useFormStatus()
+function SaveButton({ formId, enviando }: { formId: string; enviando: boolean }) {
   return (
-    <button type="submit" form={formId} className="btn-primary" disabled={pending}>
-      {pending ? 'Salvando...' : 'Salvar'}
+    <button type="submit" form={formId} className="btn-primary" disabled={enviando}>
+      {enviando ? 'Salvando...' : 'Salvar'}
     </button>
   )
 }
@@ -26,6 +26,7 @@ function DeleteButton() {
 export default function DespesaForm({ despesa, onClose }: { despesa?: Despesa; onClose: () => void }) {
   const action = useMemo(() => (despesa ? updateDespesa.bind(null, despesa.id) : createDespesa), [despesa])
   const [state, formAction] = useFormState(action, undefined)
+  const { enviando, formProps } = useEnvioSemReset(formAction)
   const [deleteState, deleteAction] = useFormState(
     despesa ? deleteDespesa.bind(null, despesa.id) : async (): Promise<ActionState> => undefined,
     undefined
@@ -43,7 +44,7 @@ export default function DespesaForm({ despesa, onClose }: { despesa?: Despesa; o
 
   return (
     <>
-      <form id={formId} action={formAction} className="modal-fields">
+      <form id={formId} {...formProps} className="modal-fields">
         <div className="modal-row">
           <label>
             Data
@@ -103,7 +104,7 @@ export default function DespesaForm({ despesa, onClose }: { despesa?: Despesa; o
           <button type="button" className="btn-secondary" onClick={onClose}>
             Cancelar
           </button>
-          <SaveButton formId={formId} />
+          <SaveButton formId={formId} enviando={enviando} />
         </div>
       </div>
     </>

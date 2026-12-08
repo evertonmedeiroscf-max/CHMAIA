@@ -4,17 +4,17 @@ import { useEffect, useMemo } from 'react'
 import { useFormState, useFormStatus } from 'react-dom'
 import { TIPOS_PRODUTO, type Produto } from '@/lib/types/domain'
 import { createProduto, deleteProduto, updateProduto, type ActionState } from './actions'
+import { useEnvioSemReset } from '@/lib/utils/useEnvioSemReset'
 
 const TIPO_LABEL: Record<string, string> = {
   comida: 'Comida (com peso)',
   servico: 'Serviço (sem peso)',
 }
 
-function SaveButton({ formId }: { formId: string }) {
-  const { pending } = useFormStatus()
+function SaveButton({ formId, enviando }: { formId: string; enviando: boolean }) {
   return (
-    <button type="submit" form={formId} className="btn-primary" disabled={pending}>
-      {pending ? 'Salvando...' : 'Salvar'}
+    <button type="submit" form={formId} className="btn-primary" disabled={enviando}>
+      {enviando ? 'Salvando...' : 'Salvar'}
     </button>
   )
 }
@@ -31,6 +31,7 @@ function DeleteButton() {
 export default function ProdutoForm({ produto, onClose }: { produto?: Produto; onClose: () => void }) {
   const action = useMemo(() => (produto ? updateProduto.bind(null, produto.id) : createProduto), [produto])
   const [state, formAction] = useFormState(action, undefined)
+  const { enviando, formProps } = useEnvioSemReset(formAction)
   const [deleteState, deleteAction] = useFormState(
     produto ? deleteProduto.bind(null, produto.id) : async (): Promise<ActionState> => undefined,
     undefined
@@ -48,7 +49,7 @@ export default function ProdutoForm({ produto, onClose }: { produto?: Produto; o
 
   return (
     <>
-      <form id={formId} action={formAction} className="modal-fields">
+      <form id={formId} {...formProps} className="modal-fields">
         <label>
           Nome
           <input type="text" name="nome" defaultValue={produto?.nome ?? ''} placeholder="Ex: Salgados forno" required />
@@ -119,7 +120,7 @@ export default function ProdutoForm({ produto, onClose }: { produto?: Produto; o
           <button type="button" className="btn-secondary" onClick={onClose}>
             Cancelar
           </button>
-          <SaveButton formId={formId} />
+          <SaveButton formId={formId} enviando={enviando} />
         </div>
       </div>
     </>

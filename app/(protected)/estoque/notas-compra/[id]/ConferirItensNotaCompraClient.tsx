@@ -3,7 +3,7 @@
 import { useMemo, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { useFormState, useFormStatus } from 'react-dom'
+import { useFormState } from 'react-dom'
 import Modal from '@/components/Modal'
 import ItemForm from '../../ItemForm'
 import { listarCategoriasEstoque } from '@/lib/utils/categoriasEstoque'
@@ -11,12 +11,12 @@ import { formatCurrency, formatDateBR } from '@/lib/utils/format'
 import { STATUS_NOTA_COMPRA_BADGE, STATUS_NOTA_COMPRA_LABEL } from '@/lib/utils/notaCompra'
 import type { EstoqueItem, NotaCompra, NotaCompraItem } from '@/lib/types/domain'
 import { confirmarItemNotaCompra } from '../actions'
+import { useEnvioSemReset } from '@/lib/utils/useEnvioSemReset'
 
-function ConfirmarButton() {
-  const { pending } = useFormStatus()
+function ConfirmarButton({ enviando }: { enviando: boolean }) {
   return (
-    <button type="submit" className="btn-primary" disabled={pending}>
-      {pending ? 'Confirmando...' : 'Confirmar'}
+    <button type="submit" className="btn-primary" disabled={enviando}>
+      {enviando ? 'Confirmando...' : 'Confirmar'}
     </button>
   )
 }
@@ -33,6 +33,7 @@ function LinhaItem({
   onCriarNovoItem: () => void
 }) {
   const [state, formAction] = useFormState(confirmarItemNotaCompra.bind(null, item.id), undefined)
+  const { enviando, formProps } = useEnvioSemReset(formAction)
   const [estoqueItemId, setEstoqueItemId] = useState(item.estoque_item_id ?? sugestaoInicial ?? '')
 
   const itemSelecionado = estoqueItens.find((e) => e.id === estoqueItemId)
@@ -55,7 +56,7 @@ function LinhaItem({
   }
 
   return (
-    <form action={formAction} className="table-row" style={{ gridTemplateColumns: '1fr 200px 120px 120px 100px', alignItems: 'center' }}>
+    <form {...formProps} className="table-row" style={{ gridTemplateColumns: '1fr 200px 120px 120px 100px', alignItems: 'center' }}>
       <div className="text-muted">{item.texto_original}</div>
       <div>
         <select
@@ -93,7 +94,7 @@ function LinhaItem({
         <input type="number" name="valor_total" step="0.01" min="0" defaultValue={item.valor_total} required style={{ width: '100%' }} />
       </div>
       <div className="col-center">
-        <ConfirmarButton />
+        <ConfirmarButton enviando={enviando} />
         {state?.error && (
           <p className="form-error" style={{ fontSize: 11, marginTop: 4 }}>
             {state.error}

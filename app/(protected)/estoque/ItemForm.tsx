@@ -6,15 +6,15 @@ import Link from 'next/link'
 import { UNIDADES_MEDIDA, type EstoqueItem } from '@/lib/types/domain'
 import { chaveCategoria, limparNomeCategoria } from '@/lib/utils/categoriasEstoque'
 import { createEstoqueItem, deleteEstoqueItem, updateEstoqueItem, type ActionState } from './actions'
+import { useEnvioSemReset } from '@/lib/utils/useEnvioSemReset'
 
 // Valor da última opção da lista de categorias ("+ Nova categoria…").
 const NOVA_CATEGORIA = '__nova_categoria__'
 
-function SaveButton({ formId }: { formId: string }) {
-  const { pending } = useFormStatus()
+function SaveButton({ formId, enviando }: { formId: string; enviando: boolean }) {
   return (
-    <button type="submit" form={formId} className="btn-primary" disabled={pending}>
-      {pending ? 'Salvando...' : 'Salvar'}
+    <button type="submit" form={formId} className="btn-primary" disabled={enviando}>
+      {enviando ? 'Salvando...' : 'Salvar'}
     </button>
   )
 }
@@ -40,6 +40,7 @@ export default function ItemForm({ item, categorias, onClose }: { item?: Estoque
 
   const action = useMemo(() => (item ? updateEstoqueItem.bind(null, item.id) : createEstoqueItem), [item])
   const [state, formAction] = useFormState(action, undefined)
+  const { enviando, formProps } = useEnvioSemReset(formAction)
   const [deleteState, deleteAction] = useFormState(
     item ? deleteEstoqueItem.bind(null, item.id) : async (): Promise<ActionState> => undefined,
     undefined
@@ -57,7 +58,7 @@ export default function ItemForm({ item, categorias, onClose }: { item?: Estoque
 
   return (
     <>
-      <form id={formId} action={formAction} className="modal-fields">
+      <form id={formId} {...formProps} className="modal-fields">
         <label>
           Nome do item
           <input type="text" name="nome" placeholder="Ex: Queijo Muçarela" defaultValue={item?.nome ?? ''} required />
@@ -176,7 +177,7 @@ export default function ItemForm({ item, categorias, onClose }: { item?: Estoque
           <button type="button" className="btn-secondary" onClick={onClose}>
             Cancelar
           </button>
-          <SaveButton formId={formId} />
+          <SaveButton formId={formId} enviando={enviando} />
         </div>
       </div>
     </>

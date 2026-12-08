@@ -2,17 +2,17 @@
 
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
-import { useFormState, useFormStatus } from 'react-dom'
+import { useFormState } from 'react-dom'
 import { CATEGORIAS_DESPESA, FORMAS_PAGAMENTO, type NotaCompra, type NotaCompraItem } from '@/lib/types/domain'
 import { formatCurrency, formatDateBR } from '@/lib/utils/format'
 import { STATUS_NOTA_COMPRA_BADGE, STATUS_NOTA_COMPRA_LABEL } from '@/lib/utils/notaCompra'
 import { aprovarDespesaNotaCompra, reprocessarNotaCompra } from '../actions'
+import { useEnvioSemReset } from '@/lib/utils/useEnvioSemReset'
 
-function AprovarButton() {
-  const { pending } = useFormStatus()
+function AprovarButton({ enviando }: { enviando: boolean }) {
   return (
-    <button type="submit" className="btn-primary" disabled={pending}>
-      {pending ? 'Aprovando...' : 'Aprovar despesa'}
+    <button type="submit" className="btn-primary" disabled={enviando}>
+      {enviando ? 'Aprovando...' : 'Aprovar despesa'}
     </button>
   )
 }
@@ -29,6 +29,7 @@ export default function AprovarNotaCompraClient({
   notaRepetida: boolean
 }) {
   const [state, formAction] = useFormState(aprovarDespesaNotaCompra.bind(null, nota.id), undefined)
+  const { enviando, formProps } = useEnvioSemReset(formAction)
   const [reprocessando, setReprocessando] = useState(false)
   const [erroReprocessar, setErroReprocessar] = useState('')
 
@@ -95,7 +96,7 @@ export default function AprovarNotaCompraClient({
         </div>
 
         <div style={{ flex: 1, minWidth: 280 }}>
-          <form action={formAction} className="modal-fields">
+          <form {...formProps} className="modal-fields">
             <div className="modal-row">
               <label>
                 Data
@@ -158,7 +159,7 @@ export default function AprovarNotaCompraClient({
                   {reprocessando ? 'Lendo de novo...' : 'Tentar ler de novo'}
                 </button>
                 <div className="modal-footer-right">
-                  <AprovarButton />
+                  <AprovarButton enviando={enviando} />
                 </div>
               </div>
             )}

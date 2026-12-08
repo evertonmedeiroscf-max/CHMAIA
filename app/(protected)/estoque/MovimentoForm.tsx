@@ -1,31 +1,33 @@
 'use client'
 
 import { useEffect } from 'react'
-import { useFormState, useFormStatus } from 'react-dom'
+import { useFormState } from 'react-dom'
 import type { EstoqueItem } from '@/lib/types/domain'
 import { registrarMovimento, type ActionState } from './actions'
+import { useEnvioSemReset } from '@/lib/utils/useEnvioSemReset'
 
-function SaveButton() {
-  const { pending } = useFormStatus()
+function SaveButton({ formId, enviando }: { formId: string; enviando: boolean }) {
   return (
-    <button type="submit" className="btn-primary" disabled={pending}>
-      {pending ? 'Salvando...' : 'Salvar'}
+    <button type="submit" form={formId} className="btn-primary" disabled={enviando}>
+      {enviando ? 'Salvando...' : 'Salvar'}
     </button>
   )
 }
 
 export default function MovimentoForm({ item, onClose }: { item: EstoqueItem; onClose: () => void }) {
   const [state, formAction] = useFormState<ActionState, FormData>(registrarMovimento.bind(null, item.id), undefined)
+  const { enviando, formProps } = useEnvioSemReset(formAction)
 
   useEffect(() => {
     if (state?.success) onClose()
   }, [state, onClose])
 
   const hoje = new Date().toISOString().slice(0, 10)
+  const formId = `movimento-form-${item.id}`
 
   return (
     <>
-      <form action={formAction} className="modal-fields">
+      <form id={formId} {...formProps} className="modal-fields">
         <p className="modal-item-label">
           Item: <strong>{item.nome}</strong>
         </p>
@@ -60,7 +62,7 @@ export default function MovimentoForm({ item, onClose }: { item: EstoqueItem; on
           <button type="button" className="btn-secondary" onClick={onClose}>
             Cancelar
           </button>
-          <SaveButton />
+          <SaveButton formId={formId} enviando={enviando} />
         </div>
       </div>
     </>

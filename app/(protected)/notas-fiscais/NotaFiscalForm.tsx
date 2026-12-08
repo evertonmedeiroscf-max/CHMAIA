@@ -5,12 +5,12 @@ import { useFormState, useFormStatus } from 'react-dom'
 import type { NotaFiscalComPedido, Pedido } from '@/lib/types/domain'
 import { addDaysISO, formatCurrency, formatDateBR } from '@/lib/utils/format'
 import { createNotaFiscal, deleteNotaFiscal, updateNotaFiscal, type ActionState } from './actions'
+import { useEnvioSemReset } from '@/lib/utils/useEnvioSemReset'
 
-function SaveButton({ formId }: { formId: string }) {
-  const { pending } = useFormStatus()
+function SaveButton({ formId, enviando }: { formId: string; enviando: boolean }) {
   return (
-    <button type="submit" form={formId} className="btn-primary" disabled={pending}>
-      {pending ? 'Salvando...' : 'Salvar'}
+    <button type="submit" form={formId} className="btn-primary" disabled={enviando}>
+      {enviando ? 'Salvando...' : 'Salvar'}
     </button>
   )
 }
@@ -47,6 +47,7 @@ export default function NotaFiscalForm({
   const isEdicao = !!nota
   const action = useMemo(() => (nota ? updateNotaFiscal.bind(null, nota.id) : createNotaFiscal), [nota])
   const [state, formAction] = useFormState(action, undefined)
+  const { enviando, formProps } = useEnvioSemReset(formAction)
   const [deleteState, deleteAction] = useFormState(
     nota ? deleteNotaFiscal.bind(null, nota.id) : async (): Promise<ActionState> => undefined,
     undefined
@@ -100,7 +101,7 @@ export default function NotaFiscalForm({
 
   return (
     <>
-      <form id={formId} action={formAction} className="modal-fields">
+      <form id={formId} {...formProps} className="modal-fields">
         {isEdicao ? (
           <input type="hidden" name="pedido_id" value={nota!.pedido_id} />
         ) : (
@@ -186,7 +187,7 @@ export default function NotaFiscalForm({
           <button type="button" className="btn-secondary" onClick={onClose}>
             Cancelar
           </button>
-          <SaveButton formId={formId} />
+          <SaveButton formId={formId} enviando={enviando} />
         </div>
       </div>
     </>
