@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { Produto } from '@/lib/types/domain'
 import { formatCurrency } from '@/lib/utils/format'
+import { linhasDoNomeProduto } from '@/lib/utils/nomeProduto'
 
 const SEM_CATEGORIA = 'Sem categoria'
 
@@ -172,7 +173,11 @@ export default function SeletorCatalogo({
                 <label key={p.id} className="seletor-catalogo-opcao" title={p.observacao ?? undefined}>
                   <input type="checkbox" checked={marcados.has(p.id)} onChange={() => alternar(p.id)} />
                   <span className="seletor-catalogo-nome">
-                    {p.nome}
+                    {linhasDoNomeProduto(p.nome).map((linha, i) => (
+                      <span key={i} className="seletor-catalogo-linha">
+                        {linha}
+                      </span>
+                    ))}
                     {p.categoria && <small>{p.categoria}</small>}
                   </span>
                   <span className="seletor-catalogo-preco">{formatCurrency(p.valor_unit_padrao)}</span>

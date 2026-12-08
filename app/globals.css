@@ -2618,6 +2618,10 @@ input.filtro-ativo {
   min-width: 0;
 }
 
+.seletor-catalogo-linha {
+  display: block;
+}
+
 .seletor-catalogo-nome small {
   display: block;
   font-size: 10px;
