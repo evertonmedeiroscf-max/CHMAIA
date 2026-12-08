@@ -55,23 +55,23 @@ export default function PedidoCozinha({
         </header>
 
         <div className="pc-dados">
-          <div>EMISSÃO: {emitidoEm}</div>
-          <div className="pc-numero">
-            {numeroPedido === null ? `ORÇAMENTO: ${orcamento.numero}` : `PEDIDO: ${numeroPedido}`}
+          <div className="pc-destaque">
+            DATA DO EVENTO: {orcamento.data_evento ? formatDateBR(orcamento.data_evento) : 'A DEFINIR'}
           </div>
-          <div>
-            CLIENTE: <strong>{orcamento.cliente}</strong>
-          </div>
-          <div>
-            DATA DO EVENTO: <strong>{orcamento.data_evento ? formatDateBR(orcamento.data_evento) : 'A DEFINIR'}</strong>
-          </div>
-          <div>
-            HORA DO EVENTO: <strong>{orcamento.hora_evento ? orcamento.hora_evento.slice(0, 5) : 'A DEFINIR'}</strong>
+          <div className="pc-destaque">
+            HORA DO EVENTO: {orcamento.hora_evento ? orcamento.hora_evento.slice(0, 5) : 'A DEFINIR'}
           </div>
           <div>
             Nº DE PESSOAS: <strong>{orcamento.numero_pessoas ?? 'A DEFINIR'}</strong>
           </div>
+          <div>
+            CLIENTE: <strong>{orcamento.cliente}</strong>
+          </div>
           {orcamento.descricao?.trim() && <div>EVENTO: {orcamento.descricao.trim()}</div>}
+          <div className="pc-destaque">
+            {numeroPedido === null ? `ORÇAMENTO: ${orcamento.numero}` : `PEDIDO: ${numeroPedido}`}
+          </div>
+          <div>EMISSÃO: {emitidoEm}</div>
         </div>
 
         <div className="pc-cabecalho-itens">
