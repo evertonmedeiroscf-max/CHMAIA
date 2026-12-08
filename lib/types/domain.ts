@@ -10,13 +10,15 @@ export const ENTIDADE_LABEL: Record<EntidadeTipo, string> = {
   PJ: 'Pessoa Jurídica - PJ',
 }
 
+// A ordem aqui é a ordem das opções nas telas (Pedidos e Despesas). A primeira
+// é também o padrão de uma despesa nova.
 export const FORMAS_PAGAMENTO = [
   'Pix',
-  'Dinheiro',
-  'Cartão de débito',
   'Cartão de crédito',
+  'Cartão de débito',
   'Transferência bancária',
   'Boleto',
+  'Dinheiro',
 ] as const
 export type FormaPagamento = (typeof FORMAS_PAGAMENTO)[number]
 
