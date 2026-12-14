@@ -56,6 +56,28 @@ export default function ItemForm({ item, categorias, onClose }: { item?: Estoque
 
   const formId = item ? `item-form-${item.id}` : 'item-form-novo'
 
+  // Preço corrente, FC e custo/und. são controlados pra o custo acompanhar o preço: ao mudar o preço
+  // corrente, o custo/und. vira preço × FC (FC em branco conta como 1) na hora, ainda editável antes de salvar.
+  const [preco, setPreco] = useState(item?.preco_corrente != null ? String(item.preco_corrente) : '')
+  const [fc, setFc] = useState(item?.fc != null ? String(item.fc) : '')
+  const [custo, setCusto] = useState(item?.custo_unidade != null ? String(item.custo_unidade) : '')
+  const [custoRecalculado, setCustoRecalculado] = useState(false)
+
+  function mudarPreco(valor: string) {
+    setPreco(valor)
+    const novoPreco = Number(valor)
+    if (valor.trim() === '' || !Number.isFinite(novoPreco) || novoPreco < 0) return
+    const fator = Number(fc) > 0 ? Number(fc) : 1
+    setCusto(String(Math.round((novoPreco * fator + Number.EPSILON) * 100) / 100))
+    setCustoRecalculado(true)
+  }
+
+  // Aviso quando o custo salvo antes não era preço × FC (ex.: preço da embalagem x custo de cada unidade).
+  const custoAntesDiferia =
+    item?.preco_corrente != null &&
+    item.custo_unidade != null &&
+    Math.abs(item.custo_unidade - Math.round(item.preco_corrente * (item.fc && item.fc > 0 ? item.fc : 1) * 100) / 100) > 0.011
+
   return (
     <>
       <form id={formId} {...formProps} className="modal-fields">
@@ -81,7 +103,8 @@ export default function ItemForm({ item, categorias, onClose }: { item?: Estoque
               type="text"
               value={novaCategoria}
               onChange={(e) => setNovaCategoria(e.target.value)}
-              placeholder="Ex: Congelados"
+              placeholder="Ex: CONGELADOS"
+              style={{ textTransform: 'uppercase' }}
               maxLength={60}
               required
               autoFocus
@@ -103,17 +126,28 @@ export default function ItemForm({ item, categorias, onClose }: { item?: Estoque
         <div className="modal-row">
           <label>
             Preço corrente (R$)
-            <input type="number" name="preco_corrente" step="0.01" min="0" defaultValue={item?.preco_corrente ?? ''} />
+            <input type="number" name="preco_corrente" step="0.01" min="0" value={preco} onChange={(e) => mudarPreco(e.target.value)} />
           </label>
           <label>
             FC
-            <input type="number" name="fc" step="any" min="0" placeholder="Ex: 1,25" defaultValue={item?.fc ?? ''} />
+            <input type="number" name="fc" step="any" min="0" placeholder="Ex: 1,25" value={fc} onChange={(e) => setFc(e.target.value)} />
           </label>
           <label>
             Custo / und. (R$)
-            <input type="number" name="custo_unidade" step="0.01" min="0" defaultValue={item?.custo_unidade ?? ''} />
+            <input type="number" name="custo_unidade" step="0.01" min="0" value={custo} onChange={(e) => setCusto(e.target.value)} />
           </label>
         </div>
+        <p className="modal-item-label">
+          Ao mudar o preço corrente, o custo / und. é recalculado sozinho (preço corrente × FC). Dá para ajustar o custo
+          antes de salvar.
+        </p>
+        {custoRecalculado && custoAntesDiferia && (
+          <p className="form-info">
+            O custo / und. salvo antes (R$ {String(item?.custo_unidade).replace('.', ',')}) não era igual a preço × FC —
+            pode ser, por exemplo, o custo de cada unidade de uma embalagem. Ele foi recalculado para R${' '}
+            {custo.replace('.', ',')}; se não for o certo, digite o valor correto antes de salvar.
+          </p>
+        )}
         {item?.fc_sem_origem && (
           <p className="form-info">
             Não conseguiu obter informação do arquivo de origem: o FC deste item ficou em branco na importação. Preencha

@@ -1,5 +1,6 @@
 import { exigirAcesso } from '@/lib/supabase/acesso'
 import EstoqueClient from './EstoqueClient'
+import { padronizarCategorias } from '@/lib/utils/categoriasEstoque'
 import type { EstoqueItem } from '@/lib/types/domain'
 
 export default async function EstoquePage() {
@@ -10,5 +11,5 @@ export default async function EstoquePage() {
     return <p className="form-error">Erro ao carregar estoque: {error.message}</p>
   }
 
-  return <EstoqueClient itens={(data ?? []) as EstoqueItem[]} />
+  return <EstoqueClient itens={padronizarCategorias((data ?? []) as EstoqueItem[])} />
 }

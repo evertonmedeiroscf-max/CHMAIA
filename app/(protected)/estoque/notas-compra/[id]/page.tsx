@@ -2,6 +2,7 @@ import { notFound } from 'next/navigation'
 import { exigirAcesso } from '@/lib/supabase/acesso'
 import ConferirItensNotaCompraClient from './ConferirItensNotaCompraClient'
 import { normalizarTextoNota } from '@/lib/utils/notaCompra'
+import { padronizarCategorias } from '@/lib/utils/categoriasEstoque'
 import type { EstoqueItem, NotaCompra, NotaCompraItem } from '@/lib/types/domain'
 
 export default async function ConferirNotaCompraPage({ params }: { params: Promise<{ id: string }> }) {
@@ -36,7 +37,7 @@ export default async function ConferirNotaCompraPage({ params }: { params: Promi
     <ConferirItensNotaCompraClient
       nota={nota as NotaCompra}
       itens={listaItens}
-      estoqueItens={(estoqueItens ?? []) as EstoqueItem[]}
+      estoqueItens={padronizarCategorias((estoqueItens ?? []) as EstoqueItem[])}
       fotoUrl={assinatura?.signedUrl ?? null}
       sugestoes={Object.fromEntries(sugestaoPorItemId)}
     />

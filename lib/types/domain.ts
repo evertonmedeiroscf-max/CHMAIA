@@ -55,13 +55,13 @@ export type CategoriaDespesa = (typeof CATEGORIAS_DESPESA)[number]
 // lib/utils/categoriasEstoque.ts) soma a ela as categorias novas que o usuário
 // criar ao cadastrar um item — por isso o tipo da categoria é texto livre.
 export const CATEGORIAS_ESTOQUE = [
-  'Frios e Laticínios',
-  'Bebidas',
-  'Hortifruti',
-  'Mercearia',
-  'Proteínas',
-  'Embalagens',
-  'Produtos Prontos',
+  'BEBIDAS',
+  'EMBALAGENS',
+  'FRIOS E LATICÍNIOS',
+  'HORTIFRUTI',
+  'MERCEARIA',
+  'PRODUTOS PRONTOS',
+  'PROTEÍNAS',
 ] as const
 export type CategoriaEstoque = string
 

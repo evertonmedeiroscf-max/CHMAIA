@@ -5,9 +5,16 @@ import { CATEGORIAS_ESTOQUE } from '@/lib/types/domain'
 // é calculada a partir dos itens, então uma categoria some sozinha quando o último item
 // que a usava muda de categoria (a não ser as 7 de sempre, que ficam sempre disponíveis).
 
-// Texto limpo: sem espaços nas pontas e sem espaços duplos no meio.
+// Categoria padronizada: em MAIÚSCULAS (como o nome dos itens), sem espaços nas pontas
+// e sem espaços duplos no meio.
 export function limparNomeCategoria(nome: string): string {
-  return nome.replace(/\s+/g, ' ').trim()
+  return nome.replace(/\s+/g, ' ').trim().toLocaleUpperCase('pt-BR')
+}
+
+// Aplica o padrão acima nos itens lidos do banco, para a coluna e o filtro de Categoria
+// baterem mesmo que algum item tenha sido gravado com outra grafia.
+export function padronizarCategorias<T extends { categoria: string }>(itens: T[]): T[] {
+  return itens.map((item) => ({ ...item, categoria: limparNomeCategoria(item.categoria) }))
 }
 
 // Chave de comparação: "Bebidas", "bebidas" e "BEBÍDAS" são a mesma categoria.
