@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { TIPO_FICHA_LABEL, type FichaTecnica, type FichaTecnicaIngrediente, type ItemEstoqueFicha, type TipoFicha } from '@/lib/types/domain'
 import { formatCurrency } from '@/lib/utils/format'
+import { fcParaFicha } from './fcEstoque'
 import { calcularFicha, formatNumero, pesoBruto, precoUnitario, type LinhaCalculo } from '@/lib/utils/fichaTecnica'
 import type { LembretesFicha } from '@/lib/utils/lembretesFicha'
 import { ordenarIngredientes } from '@/lib/utils/ordenarIngredientes'
@@ -109,7 +110,7 @@ export default function FichaEditor({
   // Opções do seletor: itens do Estoque + fichas de Base (menos a própria ficha).
   const { opcoes, infoPorChave } = useMemo(() => {
     const lista: OpcaoIngrediente[] = []
-    const info = new Map<string, { unidade: string; preco: number | null; parcial: boolean }>()
+    const info = new Map<string, { unidade: string; preco: number | null; parcial: boolean; fc: number | null }>()
     for (const i of itens) {
       const chave = `e:${i.id}`
       lista.push({
@@ -117,21 +118,28 @@ export default function FichaEditor({
         nome: i.nome,
         detalhe: `${i.categoria} · ${i.unidade_medida} · ${i.preco_corrente !== null ? formatCurrency(i.preco_corrente) : 'sem preço'}`,
       })
-      info.set(chave, { unidade: i.unidade_medida, preco: i.preco_corrente, parcial: false })
+      info.set(chave, { unidade: i.unidade_medida, preco: i.preco_corrente, parcial: false, fc: fcParaFicha(i.fc) })
     }
     for (const b of bases) {
       if (b.id === ficha?.id) continue
       const chave = `f:${b.id}`
       lista.push({ chave, nome: b.nome, detalhe: `Ficha de Base · custo/kg ${b.custoKg !== null ? formatCurrency(b.custoKg) : 'indisponível'}` })
-      info.set(chave, { unidade: 'KG', preco: b.custoKg, parcial: b.incompleta })
+      info.set(chave, { unidade: 'KG', preco: b.custoKg, parcial: b.incompleta, fc: null })
     }
     return { opcoes: lista, infoPorChave: info }
   }, [itens, bases, ficha?.id])
 
+  // FC da linha: ingrediente do Estoque usa SEMPRE o FC de lá (só se altera no Estoque; sem FC lá, conta
+  // como 1). Ficha de Base e linha sem origem mantêm o valor guardado, que também não se edita aqui.
+  function fcDaLinha(l: LinhaForm): string {
+    const doEstoque = l.alvo.startsWith('e:') ? infoPorChave.get(l.alvo)?.fc : undefined
+    return doEstoque != null ? String(doEstoque) : l.fc
+  }
+
   const calculadas = linhas.map((l) => {
     const info = l.alvo ? infoPorChave.get(l.alvo) : undefined
-    const base: LinhaCalculo = { peso_liquido: numeroOuNulo(l.peso), fc: numeroOuNulo(l.fc), preco_kg: info?.preco ?? null, parcial: info?.parcial }
-    return { info, base, bruto: pesoBruto(base), unit: info ? precoUnitario(base) : null }
+    const base: LinhaCalculo = { peso_liquido: numeroOuNulo(l.peso), fc: numeroOuNulo(fcDaLinha(l)), preco_kg: info?.preco ?? null, parcial: info?.parcial }
+    return { info, base, bruto: pesoBruto(base), unit: info ? precoUnitario(base) : null, fc: numeroOuNulo(fcDaLinha(l)) }
   })
   const resumo = calcularFicha(
     linhas.flatMap((l, i) => (linhaVazia(l) ? [] : [calculadas[i].base])),
@@ -190,7 +198,7 @@ export default function FichaEditor({
           sem_origem_motivo: l.motivo,
           observacao: l.observacao,
           peso_liquido: l.peso,
-          fc: l.fc,
+          fc: fcDaLinha(l),
           medida_caseira: l.medida,
         })),
       })
@@ -317,7 +325,7 @@ export default function FichaEditor({
             return (
               <div key={l.chave} className={`ficha-grade ficha-linha${pendente ? ' ficha-linha-sem-origem' : ''}`}>
                 <div className="ficha-ingrediente">
-                  <IngredientePicker opcoes={opcoes} valor={l.alvo} onChange={(chave) => atualizar(l.chave, { alvo: chave })} invalido={pendente} />
+                  <IngredientePicker opcoes={opcoes} valor={l.alvo} onChange={(chave) => atualizar(l.chave, chave.startsWith('f:') ? { alvo: chave, fc: '1' } : { alvo: chave })} invalido={pendente} />
                   {pendente && (
                     <>
                       <div className="ficha-sem-origem-texto">{TEXTO_SEM_ORIGEM}</div>
@@ -329,7 +337,9 @@ export default function FichaEditor({
                 <input type="text" value={l.observacao} onChange={(e) => atualizar(l.chave, { observacao: e.target.value })} aria-label="Observações" />
                 <div className="ficha-calc">{c.info?.unidade ?? ''}</div>
                 <input type="number" step="any" min="0" value={l.peso} onChange={(e) => atualizar(l.chave, { peso: e.target.value })} aria-label="Peso líquido" />
-                <input type="number" step="any" min="0" value={l.fc} onChange={(e) => atualizar(l.chave, { fc: e.target.value })} aria-label="FC" />
+                <div className="ficha-calc" title="O FC vem do Estoque e só pode ser alterado lá" aria-label="FC (vem do Estoque)">
+                  {c.fc !== null ? formatNumero(c.fc, 2) : ''}
+                </div>
                 <div className="ficha-calc">{c.info && c.bruto !== null ? formatNumero(c.bruto, 3) : ''}</div>
                 <input type="text" value={l.medida} onChange={(e) => atualizar(l.chave, { medida: e.target.value })} aria-label="Medida caseira" />
                 <div className={`ficha-calc${semPreco ? ' ficha-sem-preco' : ''}`}>

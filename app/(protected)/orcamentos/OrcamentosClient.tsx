@@ -20,7 +20,8 @@ import { formatCurrency, formatDateBR } from '@/lib/utils/format'
 import { computeRowMinWidth } from '@/lib/utils/columns'
 import { useColumnPrefs } from '@/lib/hooks/useColumnPrefs'
 import { useAjustarPagina } from '@/lib/hooks/useAjustarPagina'
-import { alterarStatusOrcamento, converterEmPedido } from './actions'
+import { alterarStatusOrcamento, converterEmPedido, salvarOrdemColunasPlanilha } from './actions'
+import type { ColunaPlanilha } from '@/lib/utils/orcamento'
 
 // Reaproveita as cores já existentes: aprovado ~ pago (verde), pendente ~
 // 50% pago (âmbar, neutro), recusado ~ pendente de pedido (vermelho);
@@ -69,7 +70,24 @@ const DEFAULT_ORDER = Object.keys(COLUMN_LABELS)
 const ACAO_WIDTH = '190px'
 const ITENS_POR_PAGINA = 15
 
-export default function OrcamentosClient({ orcamentos, produtos }: { orcamentos: Orcamento[]; produtos: Produto[] }) {
+export default function OrcamentosClient({
+  orcamentos,
+  produtos,
+  ordemColunasPlanilha,
+}: {
+  orcamentos: Orcamento[]
+  produtos: Produto[]
+  // Ordem das colunas da planilha escolhida por quem está logado (vem do perfil dele).
+  ordemColunasPlanilha: ColunaPlanilha[]
+}) {
+  // Fica aqui (e não dentro do formulário) para valer em todos os orçamentos que se abrir em seguida,
+  // sem esperar a página recarregar do servidor.
+  const [ordemColunas, setOrdemColunas] = useState<ColunaPlanilha[]>(ordemColunasPlanilha)
+  async function mudarOrdemColunas(ordem: ColunaPlanilha[]): Promise<string | undefined> {
+    setOrdemColunas(ordem)
+    const r = await salvarOrdemColunasPlanilha(ordem)
+    return r?.error
+  }
   const [filtroNumero, setFiltroNumero] = useState<string[]>([])
   const [filtroDataInicio, setFiltroDataInicio] = useState('')
   const [filtroDataFim, setFiltroDataFim] = useState('')
@@ -482,6 +500,8 @@ export default function OrcamentosClient({ orcamentos, produtos }: { orcamentos:
             orcamento={editando}
             base={base}
             produtos={produtos}
+            ordemColunas={ordemColunas}
+            onChangeOrdemColunas={mudarOrdemColunas}
             onClose={fecharModal}
             onSalvo={setSalvoId}
             recemSalvo={!!salvoId && salvoId === editando?.id}

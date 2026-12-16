@@ -2382,7 +2382,7 @@ input.filtro-ativo {
 
 .planilha {
   width: 100%;
-  min-width: 660px;
+  min-width: 800px;
   border-collapse: collapse;
   table-layout: fixed;
   font-size: 13px;
@@ -2510,6 +2510,71 @@ input.filtro-ativo {
 .planilha-extras input {
   width: 64px;
   padding: 4px 6px;
+}
+
+/* Barra acima da planilha: botão "Ordem das colunas" (cada usuário escolhe a sua) */
+.planilha-barra {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+
+.planilha-barra-erro {
+  margin: 0;
+  font-size: 12px;
+}
+
+.planilha-ordem-painel {
+  width: 340px;
+}
+
+.planilha-ordem-painel .action-link:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+/* Desconto (em % ou R$): seletor do tipo + valor, no item e no total */
+.planilha-desconto-campo {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+}
+
+.planilha-desconto-campo select {
+  flex: 0 0 auto;
+  width: 52px;
+  padding: 3px 4px;
+  font-size: 12px;
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  background: var(--surface);
+}
+
+.planilha-desconto-campo input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.planilha-extras .planilha-desconto-campo {
+  width: auto;
+}
+
+.planilha-extras .planilha-desconto-campo input {
+  width: 80px;
+  flex: none;
+  padding: 4px 6px;
+}
+
+.planilha-valor-antes {
+  display: block;
+  font-size: 10px;
+  font-weight: 400;
+  line-height: 1;
+  color: var(--text-faint);
+  text-decoration: line-through;
 }
 
 .planilha-remover {

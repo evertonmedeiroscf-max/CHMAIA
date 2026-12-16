@@ -133,7 +133,14 @@ export interface ItemOrcamento {
   // é inserido do catálogo, e pode ser editada. Opcional porque orçamentos
   // antigos foram gravados sem ela.
   observacao?: string | null
+  // Desconto só neste item (sobre valor unitário × quantidade): em % ou em R$.
+  // Opcional porque orçamentos antigos foram gravados sem ele.
+  desconto_tipo?: TipoDesconto | null
+  desconto?: number | null
 }
+
+// Desconto dado em porcentagem ou em reais.
+export type TipoDesconto = 'percentual' | 'valor'
 
 // Uma seção da planilha de custo (ex.: "Mesa Fixa", "Prato Quente",
 // "Serviço") — o nome é livre porque cada evento usa nomes diferentes
@@ -172,6 +179,10 @@ export interface Orcamento {
   excluido_em: string | null
   numero_pessoas: number | null
   percentual_extras: number
+  // Desconto no valor total do orçamento (depois dos extras): em % ou em R$.
+  // null/0 = sem desconto.
+  desconto_tipo: TipoDesconto | null
+  desconto_valor: number
   itens: SecaoOrcamento[]
   created_by: string | null
   created_at: string
@@ -276,7 +287,7 @@ export interface FichaTecnicaIngrediente {
 // Dados do item do Estoque que a ficha usa (unidade e Preço do Kg = preco_corrente).
 export type ItemEstoqueFicha = Pick<
   EstoqueItem,
-  'id' | 'nome' | 'categoria' | 'unidade_medida' | 'preco_corrente'
+  'id' | 'nome' | 'categoria' | 'unidade_medida' | 'preco_corrente' | 'fc'
 >
 
 export interface EstoqueMovimento {

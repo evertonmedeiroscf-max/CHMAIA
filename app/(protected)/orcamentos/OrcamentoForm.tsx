@@ -2,11 +2,12 @@
 
 import { useEffect, useMemo, useState, useTransition } from 'react'
 import { useFormState, useFormStatus } from 'react-dom'
-import { ENTIDADE_LABEL, ENTIDADE_TIPOS, STATUS_ORCAMENTO, STATUS_ORCAMENTO_LABEL, type EntidadeTipo, type Orcamento, type Produto, type SecaoOrcamento, type StatusOrcamento } from '@/lib/types/domain'
+import { ENTIDADE_LABEL, ENTIDADE_TIPOS, STATUS_ORCAMENTO, STATUS_ORCAMENTO_LABEL, type EntidadeTipo, type Orcamento, type Produto, type SecaoOrcamento, type StatusOrcamento, type TipoDesconto } from '@/lib/types/domain'
 import { format } from 'date-fns'
 import {
   calcularResumo,
   calcularValidade,
+  type ColunaPlanilha,
   DIAS_VALIDADE_ORCAMENTO,
   PERCENTUAL_EXTRAS_PADRAO,
   planilhaModelo,
@@ -45,16 +46,22 @@ export default function OrcamentoForm({
   orcamento,
   base,
   produtos,
+  ordemColunas,
+  onChangeOrdemColunas,
   onClose,
   onSalvo,
   recemSalvo = false,
 }: {
   orcamento?: Orcamento
   // Num orçamento novo: orçamento antigo de onde copiar itens, quantidades,
-  // preços, PF/PJ, % de extras e nº de pessoas. Cliente, evento e status
+  // preços, descontos, PF/PJ, % de extras e nº de pessoas. Cliente, evento e status
   // começam em branco.
   base?: Orcamento
   produtos: Produto[]
+  // Ordem das colunas da planilha no perfil de quem está logado, e como gravar uma nova
+  // (devolve a mensagem de erro, se a gravação falhar).
+  ordemColunas: ColunaPlanilha[]
+  onChangeOrdemColunas: (ordem: ColunaPlanilha[]) => Promise<string | undefined>
   onClose: () => void
   // Chamado após salvar (em vez de fechar): a lista reabre o orçamento já
   // salvo, com o botão "Gerar proposta" ao lado de "Salvar".
@@ -86,6 +93,9 @@ export default function OrcamentoForm({
   // do novo tipo. Orçamento já salvo (ou copiado) mantém o % gravado.
   const [extrasAlterado, setExtrasAlterado] = useState(!!origem)
   const [numeroPessoas, setNumeroPessoas] = useState<number | null>(origem?.numero_pessoas ?? null)
+  // Desconto no valor total (depois dos extras): em % ou em R$.
+  const [descontoTipo, setDescontoTipo] = useState<TipoDesconto>(origem?.desconto_tipo ?? 'percentual')
+  const [descontoValor, setDescontoValor] = useState<number | null>(Number(origem?.desconto_valor ?? 0) || null)
   // Status escolhido na tela: marcar "Aprovado" já mostra o botão do pedido da
   // cozinha, que só libera depois de salvo (é o orçamento gravado que sai).
   const [status, setStatus] = useState<StatusOrcamento>(orcamento?.status ?? 'pendente')
@@ -95,7 +105,7 @@ export default function OrcamentoForm({
   const [dataOrcamento, setDataOrcamento] = useState(orcamento?.data_orcamento ?? format(new Date(), 'yyyy-MM-dd'))
   const validade = calcularValidade(dataOrcamento)
 
-  const resumo = calcularResumo(secoes, percentualExtras, numeroPessoas)
+  const resumo = calcularResumo(secoes, percentualExtras, numeroPessoas, { tipo: descontoTipo, valor: descontoValor ?? 0 })
   const valorFinal = secoes.length ? resumo.valorTotal : valorManual
 
   useEffect(() => {
@@ -136,7 +146,7 @@ export default function OrcamentoForm({
 
       {base && !orcamento && (
         <p className="modal-item-label" style={{ marginBottom: 14 }}>
-          Itens, quantidades e preços copiados do orçamento nº {base.numero} ({base.cliente}). Preencha o cliente e o
+          Itens, quantidades, preços e descontos copiados do orçamento nº {base.numero} ({base.cliente}). Preencha o cliente e o
           evento; nada é gravado até você salvar.
         </p>
       )}
@@ -154,6 +164,8 @@ export default function OrcamentoForm({
       >
         <input type="hidden" name="itens" value={JSON.stringify(secoes)} />
         <input type="hidden" name="percentual_extras" value={percentualExtras} />
+        <input type="hidden" name="desconto_tipo" value={descontoValor ? descontoTipo : ''} />
+        <input type="hidden" name="desconto_valor" value={descontoValor ?? 0} />
         <div className="modal-row">
           <label>
             Data do orçamento
@@ -275,6 +287,14 @@ export default function OrcamentoForm({
             }}
             numeroPessoas={numeroPessoas}
             produtos={produtos}
+            ordemColunas={ordemColunas}
+            onChangeOrdemColunas={onChangeOrdemColunas}
+            descontoTipo={descontoTipo}
+            descontoValor={descontoValor}
+            onChangeDesconto={(tipo, valor) => {
+              setDescontoTipo(tipo)
+              setDescontoValor(valor)
+            }}
           />
         ) : (
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>

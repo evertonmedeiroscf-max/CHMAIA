@@ -7,6 +7,8 @@ const itemOrcamentoSchema = z.object({
   valor_unit: z.number().nonnegative('Valor unitário não pode ser negativo'),
   quantidade: z.number().nonnegative('Quantidade não pode ser negativa'),
   observacao: z.string().nullable().optional(),
+  desconto_tipo: z.enum(['percentual', 'valor']).nullable().optional(),
+  desconto: z.number().nonnegative('Desconto não pode ser negativo').nullable().optional(),
 })
 
 const secaoOrcamentoSchema = z.object({
@@ -28,6 +30,8 @@ export const orcamentoSchema = z.object({
   status: z.enum(STATUS_ORCAMENTO),
   numero_pessoas: z.coerce.number().int().positive().nullable().optional(),
   percentual_extras: z.coerce.number().nonnegative('Percentual não pode ser negativo').default(0),
+  desconto_tipo: z.enum(['percentual', 'valor']).nullable().default(null),
+  desconto_valor: z.coerce.number().nonnegative('Desconto não pode ser negativo').default(0),
   itens: z.array(secaoOrcamentoSchema).default([]),
 })
 

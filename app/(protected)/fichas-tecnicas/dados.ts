@@ -12,13 +12,13 @@ type Supabase = Awaited<ReturnType<typeof createClient>>
 const TAMANHO_PAGINA = 1000
 
 // Itens do Estoque que a ficha pode usar como ingrediente (só o que a ficha
-// precisa: nome, categoria, unidade e preço corrente = "Preço do Kg").
+// precisa: nome, categoria, unidade, preço corrente = "Preço do Kg" e o FC, que só se altera no Estoque).
 export async function carregarItensEstoque(supabase: Supabase): Promise<ItemEstoqueFicha[]> {
   const itens: ItemEstoqueFicha[] = []
   for (let inicio = 0; ; inicio += TAMANHO_PAGINA) {
     const { data, error } = await supabase
       .from('estoque_itens')
-      .select('id, nome, categoria, unidade_medida, preco_corrente')
+      .select('id, nome, categoria, unidade_medida, preco_corrente, fc')
       .order('nome')
       .order('id')
       .range(inicio, inicio + TAMANHO_PAGINA - 1)

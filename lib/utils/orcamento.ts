@@ -1,4 +1,16 @@
-import type { EntidadeTipo, ItemOrcamento, SecaoOrcamento } from '@/lib/types/domain'
+import type { EntidadeTipo, ItemOrcamento, SecaoOrcamento, TipoDesconto } from '@/lib/types/domain'
+
+const arredondar = (v: number) => Math.round((v + Number.EPSILON) * 100) / 100
+
+// Desconto em reais que um desconto (% ou R$) representa sobre `base`. Nunca
+// passa do valor da base (o preço não fica negativo): mais de 100% ou mais
+// reais do que o valor valem como "tudo". Arredondado em centavos, para a
+// soma das linhas na tela bater com o total.
+export function calcularDesconto(base: number, tipo: TipoDesconto | null | undefined, valor: number | null | undefined): number {
+  if (!tipo || !valor || valor <= 0 || base <= 0) return 0
+  const desconto = tipo === 'percentual' ? base * (Math.min(valor, 100) / 100) : valor
+  return Math.min(arredondar(desconto), base)
+}
 
 // Mesma lógica das planilhas de custo: peso total = peso/kg × quantidade,
 // valor = valor unitário × quantidade. peso_kg null (comum em itens de
@@ -7,8 +19,19 @@ export function pesoTotalItem(item: ItemOrcamento): number {
   return (item.peso_kg ?? 0) * item.quantidade
 }
 
-export function valorItem(item: ItemOrcamento): number {
+// Valor do item antes do desconto.
+export function valorBrutoItem(item: ItemOrcamento): number {
   return item.valor_unit * item.quantidade
+}
+
+// Quanto o desconto do item tira (em R$).
+export function descontoItem(item: ItemOrcamento): number {
+  return calcularDesconto(valorBrutoItem(item), item.desconto_tipo, item.desconto)
+}
+
+// Valor do item JÁ com o desconto do próprio item.
+export function valorItem(item: ItemOrcamento): number {
+  return valorBrutoItem(item) - descontoItem(item)
 }
 
 export function subtotalSecao(secao: SecaoOrcamento): { peso: number; valor: number } {
@@ -41,24 +64,36 @@ export function valorOpcionalPorPessoa(secao: SecaoOrcamento, percentualExtras: 
 }
 
 export interface ResumoOrcamento {
+  // Soma dos itens (já com o desconto de cada item).
   subtotal: number
   extras: number
+  // Desconto dado no total (em R$), depois dos extras.
+  desconto: number
   valorTotal: number
   valorPorPessoa: number
 }
 
-// Extras (ex.: 12%, 6%) incide sobre o total de entradas+serviço; valor por
-// pessoa divide o valor final pelo número de pessoas do evento.
+export interface DescontoTotal {
+  tipo: TipoDesconto | null
+  valor: number
+}
+
+// Extras (ex.: 12%, 6%) incide sobre o total de entradas+serviço (já com os
+// descontos dos itens); o desconto no total vem por último, sobre o valor com
+// extras — é o valor que o cliente vê. Valor por pessoa divide o valor final
+// pelo número de pessoas do evento.
 export function calcularResumo(
   secoes: SecaoOrcamento[],
   percentualExtras: number,
-  numeroPessoas: number | null
+  numeroPessoas: number | null,
+  descontoTotal: DescontoTotal | null = null
 ): ResumoOrcamento {
   const subtotal = subtotalGeral(secoes)
   const extras = subtotal * (percentualExtras / 100)
-  const valorTotal = subtotal + extras
+  const desconto = descontoTotal ? calcularDesconto(subtotal + extras, descontoTotal.tipo, descontoTotal.valor) : 0
+  const valorTotal = subtotal + extras - desconto
   const valorPorPessoa = numeroPessoas ? valorTotal / numeroPessoas : 0
-  return { subtotal, extras, valorTotal, valorPorPessoa }
+  return { subtotal, extras, desconto, valorTotal, valorPorPessoa }
 }
 
 // Regra de equipe do modelo de orçamento do usuário: auxiliares = 1 a cada
@@ -95,6 +130,46 @@ export const SECOES_ORCAMENTO: { nome: string; tipo: SecaoOrcamento['tipo'] }[] 
   { nome: 'Mini refeição', tipo: 'comida' },
   { nome: 'Refeição', tipo: 'comida' },
 ]
+
+// Colunas da planilha de itens do orçamento, na ordem padrão. O "#" (primeira)
+// e o "×" de remover (última) são fixos; estas aqui cada usuário reordena no
+// próprio perfil (botão "Ordem das colunas").
+export type ColunaPlanilha = 'item' | 'peso_kg' | 'valor_unit' | 'peso_total' | 'quantidade' | 'desconto' | 'valor'
+
+export const COLUNAS_PLANILHA: { chave: ColunaPlanilha; rotulo: string }[] = [
+  { chave: 'item', rotulo: 'Item' },
+  { chave: 'peso_kg', rotulo: 'Peso Kg' },
+  { chave: 'valor_unit', rotulo: 'Valor Unit.' },
+  { chave: 'peso_total', rotulo: 'Peso total' },
+  { chave: 'quantidade', rotulo: 'Qtd.' },
+  { chave: 'desconto', rotulo: 'Desconto' },
+  { chave: 'valor', rotulo: 'Valor' },
+]
+
+export const ORDEM_PADRAO_COLUNAS_PLANILHA: ColunaPlanilha[] = COLUNAS_PLANILHA.map((c) => c.chave)
+
+// Chave, em preferencias_usuario, onde fica a ordem que o usuário escolheu.
+export const CHAVE_ORDEM_COLUNAS_PLANILHA = 'orcamento_planilha_colunas'
+
+// Ordem válida a partir do que veio salvo: ignora o que não é coluna (ou está
+// repetido) e encaixa coluna nova — criada depois que a ordem foi salva — logo
+// após a que a precede na ordem padrão, em vez de largá-la no fim.
+export function normalizarOrdemColunas(salva: unknown): ColunaPlanilha[] {
+  const resultado: ColunaPlanilha[] = []
+  if (Array.isArray(salva)) {
+    for (const k of salva) {
+      if (ORDEM_PADRAO_COLUNAS_PLANILHA.includes(k as ColunaPlanilha) && !resultado.includes(k as ColunaPlanilha)) {
+        resultado.push(k as ColunaPlanilha)
+      }
+    }
+  }
+  ORDEM_PADRAO_COLUNAS_PLANILHA.forEach((chave, i) => {
+    if (resultado.includes(chave)) return
+    const anterior = i > 0 ? resultado.indexOf(ORDEM_PADRAO_COLUNAS_PLANILHA[i - 1]) : -1
+    resultado.splice(anterior + 1, 0, chave)
+  })
+  return resultado
+}
 
 export const DIAS_VALIDADE_ORCAMENTO = 30
 

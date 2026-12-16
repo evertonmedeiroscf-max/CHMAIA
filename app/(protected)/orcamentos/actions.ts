@@ -3,8 +3,8 @@
 import { revalidatePath } from 'next/cache'
 import { createClient } from '@/lib/supabase/server'
 import { orcamentoSchema } from '@/lib/validations/orcamentos'
-import { calcularResumo, calcularValidade } from '@/lib/utils/orcamento'
-import { STATUS_ORCAMENTO, type SecaoOrcamento, type StatusOrcamento } from '@/lib/types/domain'
+import { CHAVE_ORDEM_COLUNAS_PLANILHA, calcularResumo, calcularValidade, normalizarOrdemColunas } from '@/lib/utils/orcamento'
+import { STATUS_ORCAMENTO, type SecaoOrcamento, type StatusOrcamento, type TipoDesconto } from '@/lib/types/domain'
 import type { Database } from '@/lib/types/database.types'
 import { atualizarLembretesFinanceiros } from '@/lib/google/lembreteFinanceiro'
 import { criarPedidoDoOrcamento, retirarPedido, sincronizarPedido, verificarRetiradaPedido } from './pedidoVinculado'
@@ -42,6 +42,8 @@ function parseFormData(formData: FormData) {
     status: formData.get('status'),
     numero_pessoas: formData.get('numero_pessoas') || null,
     percentual_extras: formData.get('percentual_extras') || 0,
+    desconto_tipo: formData.get('desconto_tipo') || null,
+    desconto_valor: formData.get('desconto_valor') || 0,
     itens,
   }
 }
@@ -49,13 +51,44 @@ function parseFormData(formData: FormData) {
 // Quando há itens detalhados, o valor total nunca vem do que o usuário
 // digitou (o campo fica só de leitura na tela) — é sempre o total da
 // planilha, recalculado aqui a partir dos itens, pra não confiar em soma
-// feita no cliente. Sem planilha, vale o valor digitado (pode ser 0).
-function aplicarValorCalculado<T extends { itens: SecaoOrcamento[]; percentual_extras: number; valor_total: number }>(
-  dados: T
-): T {
-  if (!dados.itens.length) return dados
-  const { valorTotal } = calcularResumo(dados.itens, dados.percentual_extras, null)
+// feita no cliente (o desconto de cada item e o desconto no total entram na
+// conta). Sem planilha, vale o valor digitado (pode ser 0) e não há desconto.
+function aplicarValorCalculado<
+  T extends {
+    itens: SecaoOrcamento[]
+    percentual_extras: number
+    desconto_tipo: TipoDesconto | null
+    desconto_valor: number
+    valor_total: number
+  },
+>(dados: T): T {
+  if (!dados.itens.length) return { ...dados, desconto_tipo: null, desconto_valor: 0 }
+  const { valorTotal } = calcularResumo(dados.itens, dados.percentual_extras, null, {
+    tipo: dados.desconto_tipo,
+    valor: dados.desconto_valor,
+  })
   return { ...dados, valor_total: valorTotal }
+}
+
+// Guarda, no perfil de quem está logado, a ordem das colunas da planilha do
+// orçamento. Cada usuário só grava a própria linha (user_id vem do login, nunca
+// da tela, e a política da tabela confere de novo). O que não for coluna é
+// descartado e coluna faltando volta na posição padrão.
+export async function salvarOrdemColunasPlanilha(ordem: string[]): Promise<ActionState> {
+  const supabase = await createClient()
+  const {
+    data: { user },
+  } = await supabase.auth.getUser()
+  if (!user) return { error: 'Sua sessão expirou — entre de novo para salvar a ordem das colunas.' }
+
+  const { error } = await supabase
+    .from('preferencias_usuario')
+    .upsert(
+      { user_id: user.id, chave: CHAVE_ORDEM_COLUNAS_PLANILHA, valor: { ordem: normalizarOrdemColunas(ordem) } },
+      { onConflict: 'user_id,chave' }
+    )
+  if (error) return { error: `Não foi possível salvar a ordem das colunas: ${error.message}` }
+  return { success: true }
 }
 
 function revalidarTudo() {

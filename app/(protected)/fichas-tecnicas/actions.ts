@@ -7,6 +7,7 @@ import type { FichaTecnica, FichaTecnicaIngrediente, TipoFicha } from '@/lib/typ
 import { fichasComMesmoNome, montarCopiaFicha } from '@/lib/utils/duplicarFicha'
 import { chaveColunaValida, MAX_LEMBRETE } from '@/lib/utils/lembretesFicha'
 import { duplicarFichaSchema, fichaTecnicaSchema } from '@/lib/validations/fichaTecnica'
+import { fcAtualDosItens } from './fcEstoque'
 
 export type ResultadoFicha = { error: string } | { id: string }
 
@@ -56,6 +57,13 @@ export async function duplicarFichaTecnica(origemId: string, dados: unknown): Pr
 
   const copia = montarCopiaFicha(origem as FichaTecnica, (linhasOrigem ?? []) as FichaTecnicaIngrediente[], { nome, tipo, rendimentoKg: rendimento_kg })
 
+  // A cópia também usa o FC que o Estoque tem hoje (o FC só se altera no Estoque).
+  const fcCopia = await fcAtualDosItens(supabase, copia.linhas.flatMap((l) => (l.estoque_item_id ? [l.estoque_item_id] : [])))
+  if ('erro' in fcCopia) return { error: fcCopia.erro }
+  for (const l of copia.linhas) {
+    if (l.estoque_item_id) l.fc = fcCopia.fcPorItem.get(l.estoque_item_id) ?? l.fc
+  }
+
   const { data: nova, error: erroNova } = await supabase.from('fichas_tecnicas').insert(copia.cabecalho).select('id').single()
   if (erroNova || !nova) return { error: erroNova?.message ?? 'Não foi possível criar a nova ficha.' }
 
@@ -82,6 +90,11 @@ export async function salvarFichaTecnica(id: string | null, dados: unknown): Pro
 
   const { ingredientes, tipo, ...resto } = parsed.data
   const supabase = await createClient()
+
+  // O FC de ingrediente que é item do Estoque vem SEMPRE do Estoque (é o único lugar onde ele se
+  // altera): o que a tela mandou é ignorado, então nem uma tela antiga aberta grava outro valor.
+  const fcEstoque = await fcAtualDosItens(supabase, ingredientes.flatMap((l) => (l.estoque_item_id ? [l.estoque_item_id] : [])))
+  if ('erro' in fcEstoque) return { error: fcEstoque.erro }
 
   // O tipo (Base/Finalização) nunca muda depois de criada; na edição vale o do banco.
   let tipoFicha = tipo
@@ -161,7 +174,7 @@ export async function salvarFichaTecnica(id: string | null, dados: unknown): Pro
     sem_origem_motivo: linha.sem_origem_motivo,
     observacao: linha.observacao,
     peso_liquido: linha.peso_liquido,
-    fc: linha.fc,
+    fc: linha.estoque_item_id ? (fcEstoque.fcPorItem.get(linha.estoque_item_id) ?? linha.fc) : linha.fc,
     medida_caseira: linha.medida_caseira,
   }))
   const existentes = linhas.flatMap(({ id: linhaId, ...resto }) => (linhaId ? [{ id: linhaId, ...resto }] : []))

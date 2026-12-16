@@ -131,6 +131,8 @@ export interface Database {
           excluido_em: string | null
           numero_pessoas: number | null
           percentual_extras: number
+          desconto_tipo: string | null
+          desconto_valor: number
           itens: Json
           created_by: string | null
           created_at: string
@@ -152,6 +154,8 @@ export interface Database {
           excluido_em?: string | null
           numero_pessoas?: number | null
           percentual_extras?: number
+          desconto_tipo?: string | null
+          desconto_valor?: number
           itens?: Json
           created_by?: string | null
           created_at?: string
@@ -553,6 +557,22 @@ export interface Database {
           updated_at?: string
         }
         Update: Partial<Database['public']['Tables']['usuarios']['Insert']>
+        Relationships: []
+      }
+      preferencias_usuario: {
+        Row: {
+          user_id: string
+          chave: string
+          valor: Json
+          updated_at: string
+        }
+        Insert: {
+          user_id: string
+          chave: string
+          valor?: Json
+          updated_at?: string
+        }
+        Update: Partial<Database['public']['Tables']['preferencias_usuario']['Insert']>
         Relationships: []
       }
     }
